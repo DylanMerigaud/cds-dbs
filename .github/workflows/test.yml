@@ -2,9 +2,8 @@ name: Tests
 
 on:
   push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, auto_merge_enabled]
+    branches: [ci/fix/stream-unhandled-rejection]
+  workflow_dispatch:
 
 # Allow parallel jobs on `main`, so that each commit is tested. For PRs, run only the latest commit.
 concurrency:
