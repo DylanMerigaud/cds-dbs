@@ -73,4 +73,47 @@ describe('Queries not in models', () => {
     const q = SELECT.from('not_in_db')
     expect(q).to.be.rejectedWith('no such table')
   })
+
+  describe('streamed', () => {
+    let unhandled
+    const onUnhandled = err => unhandled.push(err)
+    beforeEach(() => {
+      unhandled = []
+      process.on('unhandledRejection', onUnhandled)
+    })
+    afterEach(() => {
+      process.off('unhandledRejection', onUnhandled)
+    })
+    // the rejections of the closed streams settle after the loop
+    const settled = () => new Promise(resolve => setTimeout(resolve, 10))
+
+    it(`should reject the loop when a row of SELECT.from('S1') fails`, async () => {
+      let error
+      await cds.tx(async () => {
+        await cds.run(`CREATE table S1 (a,b)`)
+        await cds.run(`INSERT into S1 values ('a',2)`)
+        try {
+          for await (const row of SELECT.from('S1')) row // eslint-disable-line no-unused-expressions
+        } catch (err) { error = err }
+      })
+      await settled()
+      expect(error).to.be.instanceOf(SyntaxError)
+      expect(unhandled).to.deep.equal([])
+    })
+
+    it(`should close SELECT.from('S2') when the loop is left early`, async () => {
+      const rows = []
+      await cds.tx(async () => {
+        await cds.run(`CREATE table S2 (a,b)`)
+        await cds.run(`INSERT into S2 select value, value from json_each('[${Array.from({ length: 100 }, (_, i) => i)}]')`)
+        for await (const row of SELECT.from('S2')) {
+          rows.push(row)
+          break
+        }
+      })
+      await settled()
+      expect(rows).to.have.length(1)
+      expect(unhandled).to.deep.equal([])
+    })
+  })
 })

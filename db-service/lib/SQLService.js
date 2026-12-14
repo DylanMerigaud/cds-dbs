@@ -163,7 +163,8 @@ class SQLService extends DatabaseService {
             cb(null, row)
           }
         })
-        pipeline(rows, changeToStreams)
+        // Errors are propagated to the consumer by destroying changeToStreams
+        pipeline(rows, changeToStreams).catch(() => { })
         rows = changeToStreams
       }
 
